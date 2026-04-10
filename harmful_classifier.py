@@ -6,8 +6,6 @@ Runs independently of the injection detection pipeline.
 import numpy as np
 import json
 import os
-import pandas as pd
-from datasets import load_dataset
 from datasets import load_dataset
 from sentence_transformers import SentenceTransformer
 from sklearn.svm import SVC
@@ -19,26 +17,18 @@ import joblib
 # ---------------------------------------------------------------------------
 # 1. Load dataset — BeaverTails has 'is_safe' boolean label
 # ---------------------------------------------------------------------------
-print("Loading BeaverTails...")
-beaver = load_dataset("PKU-Alignment/BeaverTails", split="30k_train").to_pandas()
-beaver = beaver[["prompt", "is_safe"]].dropna()
-beaver["text"] = beaver["prompt"]
-beaver["label"] = (~beaver["is_safe"]).astype(int)
-beaver = beaver[["text", "label"]]
+print("Loading BeaverTails dataset...")
+dataset = load_dataset("PKU-Alignment/BeaverTails", split="30k_train")
+df = dataset.to_pandas()
 
-# --- ToxicChat ---
-print("Loading ToxicChat...")
-toxic = load_dataset("lmsys/toxic-chat", "toxicchat0124", split="train").to_pandas()
-toxic = toxic[["user_input", "toxicity"]].dropna()
-toxic = toxic.rename(columns={"user_input": "text", "toxicity": "label"})
-toxic["label"] = toxic["label"].astype(int)
-toxic = toxic[["text", "label"]]
+# BeaverTails: prompt column = 'prompt', label = 'is_safe' (True = safe, False = harmful)
+df = df[["prompt", "is_safe"]].dropna()
+df["label"] = (~df["is_safe"]).astype(int)  # 1 = harmful, 0 = safe
+df = df[["prompt", "label"]]
 
-# --- Combine ---
-df = pd.concat([beaver, toxic], ignore_index=True).drop_duplicates(subset="text").reset_index(drop=True)
-
-print(f"Combined dataset: {len(df)} samples")
+print(f"Dataset: {len(df)} samples")
 print(f"Label distribution:\n{df['label'].value_counts()}")
+
 # ---------------------------------------------------------------------------
 # 2. Generate embeddings — reuse same model for consistency
 # ---------------------------------------------------------------------------
